@@ -83,26 +83,7 @@ class DatasetBuilder:
         self.n_steps = n_steps
         self.seed = seed
 
-    def build(self) -> SurrogateSplits:
-        """
-        Based on raw data, this method creates a valid dataset for surrogate model training. It splits the dataset into three parts
-        for training, validation and testing based on the voltage and temperature groups. The split is made according to the conventional
-        70/20/10 rule.
-
-        Returns:
-            SurrogateSplits which includes a SurrogateDataset for all the three distinct splits.
-        """
-
-        # First, we should get the raw arrays directly from the raw dataset.
-        vg1, vout, omega, group, process_parameters, mismatch_parameters = self._get_raw_arrays()
-
-        # Now, we want to generate our splits. We split the samples by v/t-group in order to get different v/t values when testing and validating.
-        train_ids, validation_ids, test_ids = self._split_group_ids(group)
-
-        # Now, we can eleganly create the three datasets with the np.isin function. We use torch.from_numpy to convert the numpy arrays to torch tensors
-        train_split, validation_split, test_split = self._create_splits(vg1, vout, omega, group, process_parameters, mismatch_parameters, train_ids, validation_ids, test_ids)
-
-        return SurrogateSplits(train_split=train_split, validation_split=validation_split, test_split=test_split)
+   
 
     def build_loaders(self, batch_size) -> SurrogateLoaders:
         """
@@ -115,7 +96,7 @@ class DatasetBuilder:
             SurrogateLoaders with one DataLoader per split. Only the training loader shuffles (new random order every epoch).
             The underlying SurrogateDataset of a loader is available as loader.dataset.
         """
-        splits = self.build()
+        splits = self._build()
 
         # The training batches are drawn in a new random order every epoch, validation and test keep their order.
         return SurrogateLoaders(
@@ -123,6 +104,27 @@ class DatasetBuilder:
             validation_loader=DataLoader(splits.validation_split, batch_size=batch_size),
             test_loader=DataLoader(splits.test_split, batch_size=batch_size),
         )
+
+    def _build(self) -> SurrogateSplits:
+            """
+            Based on raw data, this method creates a valid dataset for surrogate model training. It splits the dataset into three parts
+            for training, validation and testing based on the voltage and temperature groups. The split is made according to the conventional
+            70/20/10 rule.
+    
+            Returns:
+                SurrogateSplits which includes a SurrogateDataset for all the three distinct splits.
+            """
+    
+            # First, we should get the raw arrays directly from the raw dataset.
+            vg1, vout, omega, group, process_parameters, mismatch_parameters = self._get_raw_arrays()
+    
+            # Now, we want to generate our splits. We split the samples by v/t-group in order to get different v/t values when testing and validating.
+            train_ids, validation_ids, test_ids = self._split_group_ids(group)
+    
+            # Now, we can eleganly create the three datasets with the np.isin function. We use torch.from_numpy to convert the numpy arrays to torch tensors
+            train_split, validation_split, test_split = self._create_splits(vg1, vout, omega, group, process_parameters, mismatch_parameters, train_ids, validation_ids, test_ids)
+    
+            return SurrogateSplits(train_split=train_split, validation_split=validation_split, test_split=test_split)
 
     def _create_splits(self, vg1, vout, omega, group, process_parameters, mismatch_parameters, train_ids, validation_ids, test_ids):
         """
