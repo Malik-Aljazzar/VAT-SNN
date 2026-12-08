@@ -3,7 +3,7 @@ import torch.nn as nn
 from constants import N_MISMATCH
 from model import SurrogateLSTM
 
-# printable range of the conductances in relative units as in PSNN; only ratios matter, every column is a voltage divider
+# allowed range of the conductances in relative units, values from FlexSpike; only ratios matter, every column is a voltage divider
 G_MIN = 0.01
 G_MAX = 10.0
 
@@ -40,7 +40,7 @@ def load_surrogate(checkpoint_path, device="cpu"):
 class Crossbar(nn.Module):
     def __init__(self, n_in, n_out):
         """
-        Resistor crossbar in front of one layer of neurons, built as in PSNN. Every column j is a voltage divider: its output
+        Resistor crossbar in front of one layer of neurons, built as in FlexSpike. Every column j is a voltage divider: its output
         voltage z_j = Σ_i g_ij · v_i / Σ_i g_ij is a weighted mean of the row voltages v_i. The rows are the n_in inputs, one bias
         row at VDD and one ground row at 0 V. A learnable value θ_ij gives the conductance g_ij = |θ_ij|; a negative θ_ij means
         that input i reaches column j through an inverter, v_i → VDD - v_i.
@@ -53,7 +53,7 @@ class Crossbar(nn.Module):
             n_out: Number of columns, one per neuron of this layer.
         """
         super().__init__()
-        # small random positive start values as in PSNN, rows: n_in inputs, bias, ground
+        # small random positive start values as in FlexSpike, rows: n_in inputs, bias, ground
         theta = torch.rand(n_in + 2, n_out) / 10 + G_MIN
         # the bias row starts close to G_MAX, so every column starts near VDD and all neurons fire (a silent neuron passes almost no gradient)
         theta[-2] = G_MAX - theta[-2]
@@ -71,7 +71,7 @@ class Crossbar(nn.Module):
 
     def conductances(self):
         """
-        Printable conductances g = |θ|, at most G_MAX. Values below G_MIN are not printed (pruned, g = 0). The pruning uses a
+        Conductances g = |θ|, at most G_MAX. Values below G_MIN are left out (pruned, g = 0). The pruning uses a
         straight-through gradient, so a pruned value can grow back.
 
         Returns:
@@ -101,7 +101,7 @@ class Crossbar(nn.Module):
         direct = torch.cat([x, bias, ground], dim=1)
         # row voltages behind an inverter: VDD - v for inputs and bias (bias → 0 V); ground has no inverter and stays at 0 V
         inverted = torch.cat([vdd - x, vdd - bias, ground], dim=1)
-        # printable conductances
+        # conductances within the allowed range
         g = self.conductances()
         # share of every resistor in its column, g / Σ g (guarded against a fully pruned column)
         weight = g / g.sum(dim=0, keepdim=True).clamp_min(1e-12)

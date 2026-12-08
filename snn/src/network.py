@@ -23,7 +23,7 @@ class SNN(nn.Module):
 
     def clip_(self):
         """
-        Moves the conductances of all crossbars back into the printable range. Call after every optimizer step.
+        Moves the conductances of all crossbars back into the allowed range ±G_MAX. Call after every optimizer step.
         """
         # all submodules of the network, of which only the crossbars have conductances
         for module in self.modules():
