@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # One generation job (runs on the server, called by gen_run.sh via xargs):
 # one Spectre call = one signal × one chip group (MC iterations firstrun … firstrun+numruns−1) at fixed (VDD, T).
-# Args: <Name> <group> <firstrun> <numruns> <VDD> <T> <seed> <signal relative to ~/stimuli/<Name>>   (variation always process + mismatch)
+# Args: <Name> <group> <firstrun> <numruns> <VDD> <T> <seed> <signal relative to ~/stimuli/<Name>> [<tstop>]   (variation always process + mismatch)
 # Result: ~/exports/<Name>/sims/g<group>/<signal>_i<chip>.csv (t, vg1, vout); θ: ~/exports/<Name>/theta/g<group>_<signal>_*
 
 # Treat unset variables as errors (-u), report errors inside pipes
 set -uo pipefail
 # Put the 8 arguments (dataset name + one line of the job file) into variables with readable names
 name=$1; g=$2; first=$3; runs=$4; vdd=$5; temp=$6; seed=$7; stim=$8
+# Optional 9th argument: simulated time (Spectre notation, default 5m = 5 ms as in the dataset; the long-stimulus test uses 10m, 50m, 250m)
+tstop=${9:-5m}
 # S = path of the signal file on the server; b = its name without folder and without the .pwl ending (e.g. A_003)
 S=$HOME/stimuli/$name/$stim; b=$(basename "$stim" .pwl)
 # OUT = folder for the traces of this group, TH = folder for the θ values, ST = status file of the run
@@ -43,7 +45,7 @@ mc1 montecarlo numruns=$runs firstrun=$first seed=$seed variations=all sampling=
     saveprocessparams=yes processscalarfile="processData" processparamfile="processParam" \\
     savemismatchparams=yes dumpdependency=mismatch dependencyscalarfile="mismatchData" \\
     dependencyparamfile="mismatchParam" savedatainseparatedir=yes savefamilyplots=yes wfseparation=yes {
-  tran tran stop=5m strobeperiod=1u maxiters=5
+  tran tran stop=$tstop strobeperiod=1u maxiters=5
 }
 EOF
 # Save only the nodes vg1 and vout
