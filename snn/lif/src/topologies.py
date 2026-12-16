@@ -20,6 +20,9 @@ TOPOLOGIES = {
     "vertebralcolumn2clases": [6, 6, 2],
     # 6 continuous measures, 3 classes with overlapping normal and disc hernia classes
     "vertebralcolumn3clases": [6, 7, 3],
+    # time series (Dataset_har.tsds): 9 inertial channels, 6 activities; with 6 outputs the 10-neuron limit would leave
+    # only 4 hidden neurons, so HAR starts with 8 (14 neurons in total)
+    "har": [9, 8, 6],
 }
 
 
