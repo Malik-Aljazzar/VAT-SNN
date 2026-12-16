@@ -1,5 +1,5 @@
 """
-Training loop and evaluation of a LIFNetwork on one tabular dataset.
+Training loop and evaluation of a LIFNetwork on one dataset (tabular or time series).
 """
 
 import copy
@@ -45,7 +45,7 @@ def evaluate(network, X, y, n_class, device):
 
     Args:
         network: LIFNetwork.
-        X: Features, shape (n, n_feature).
+        X: Features, shape (n, n_feature) or (n, n_feature, n_length).
         y: Class indices, shape (n,).
         n_class: Number of classes.
         device: Device of the network.
@@ -78,7 +78,7 @@ def fit(network, loader, splits, optimizer, n_epochs, device, print_every=25):
     Args:
         network: Fresh LIFNetwork on the device.
         loader: Training DataLoader from build_train_loader.
-        splits: TabularSplits of the dataset (for the training and validation metrics).
+        splits: DatasetSplits of the dataset (for the training and validation metrics).
         optimizer: Optimizer over the network parameters.
         n_epochs: Number of passes over the training split.
         device: Device of the network.

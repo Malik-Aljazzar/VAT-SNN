@@ -18,13 +18,14 @@ UNDECIDED = -1
 class LIFNetwork(nn.Module):
     def __init__(self, topology, n_steps, beta, threshold, slope, bias_init):
         """
-        Feed-forward network of LIF layers. The input is a static feature vector (values 0 … 1); it is applied as a constant
-        input current for n_steps time steps, like a constant input voltage on the IGZO neuron. Every class has one output
-        neuron, and the class whose neuron spikes most often wins.
+        Feed-forward network of LIF layers. A static feature vector (tabular dataset, values 0 … 1) is applied as a
+        constant input current for n_steps time steps, like a constant input voltage on the IGZO neuron. A time series
+        (one value per channel and step) is applied step by step, so then n_steps must equal its length. Every class has
+        one output neuron, and the class whose neuron spikes most often wins.
 
         Args:
             topology: Number of inputs, neurons per hidden layer and outputs, e.g. [6, 7, 3].
-            n_steps: Number of simulated time steps per input, e.g. 50.
+            n_steps: Number of simulated time steps per input, e.g. 50 (tabular) or 64 (time series of 64 steps).
             beta: Leak factor of all neurons per time step, e.g. 0.9.
             threshold: Firing threshold of all neurons, e.g. 1.0.
             slope: Steepness of the spike gradient, e.g. 5.0.
@@ -42,26 +43,33 @@ class LIFNetwork(nn.Module):
 
     def encode(self, x):
         """
-        Constant input: the feature vector is repeated in every time step (as PSNN does with N_time).
+        Input current of every time step. A feature vector is repeated in every step (constant input, as PSNN does with
+        N_time); a time series already has its time axis and is used as it is.
 
         Args:
-            x: Features, shape (b, n_feature).
+            x: Features, shape (b, n_feature) or time series, shape (b, n_feature, n_steps).
 
         Returns:
             Input of every time step, shape (b, n_feature, n_steps).
         """
+        # time series: one value per channel and step, nothing to repeat
+        if x.dim() == 3:
+            # the network simulates exactly as many steps as the series is long
+            assert x.shape[-1] == self.n_steps, f"time series has {x.shape[-1]} steps, network expects {self.n_steps}"
+            # use the signal as input current
+            return x
         # add a time axis and repeat the vector along it without copying memory
         return x.unsqueeze(-1).expand(-1, -1, self.n_steps)
 
     def forward(self, x):
         """
         Args:
-            x: Features, shape (b, n_feature).
+            x: Features, shape (b, n_feature), or time series, shape (b, n_feature, n_steps).
 
         Returns:
             List with the spikes of every layer, shapes (b, n_neurons, n_steps); the last entry is the output layer.
         """
-        # constant input over time
+        # input current of every time step
         v = self.encode(x)
         # spikes of every layer
         spikes = []
